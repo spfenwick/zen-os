@@ -70,6 +70,7 @@ Any extra icon you include can also be picked as a Navbar or Launcher icon.
 - **Stats**: `book_open.svg`, `calendar.svg`, `flame.svg`
 - **Update badge**: `zen_ui_update.svg`
 - **Plugin tabs**: `bookshelf.svg`, `bookorbit.tab.svg`
+- **Plugin cover badges**: `<plugin>.badge.<name>.svg`, for the badges a plugin that adds books puts on their covers. The plugin's documentation lists its names. They're drawn in the badge color like the plugin's own icons, so only the icon's shape counts, and only `.svg` works.
 
 ## Recovery
 

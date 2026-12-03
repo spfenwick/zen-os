@@ -2,7 +2,7 @@ require("ffi/loadlib")
 
 describe("book source badges", function()
     local Blitbuffer = require("ffi/blitbuffer")
-    local BookSources, SourceBadge, warnings, icon_path, plugin, original_device
+    local BookSources, SourceBadge, warnings, icon_path, plugin, original_device, original_icon_packs
 
     -- A black square on a transparent background, inset in a 24x24 box.
     local SQUARE_SVG = [[<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
@@ -12,6 +12,7 @@ describe("book source badges", function()
         warnings = {}
         plugin = rawget(_G, "__ZEN_UI_PLUGIN")
         original_device = package.loaded["device"]
+        original_icon_packs = package.loaded["common/icon_packs"]
         _G.__ZEN_UI_PLUGIN = nil
         ZenSpec.replace("common/zen_logger", {
             now = function() return 0 end,
@@ -39,6 +40,54 @@ describe("book source badges", function()
         os.remove(icon_path)
         _G.__ZEN_UI_PLUGIN = plugin
         package.loaded["device"] = original_device
+        package.loaded["common/icon_packs"] = original_icon_packs
+    end)
+
+    it("names a badge for icon packs by its source", function()
+        local name
+        BookSources.register("cloud", {
+            books = function() return {} end,
+            badge = function() return { icon = "/i/cloud.svg", name = name } end,
+        })
+        name = "cloud"
+        assert.are.same({ icon = "/i/cloud.svg", name = "cloud.badge.cloud" }, BookSources.badge("/books/a.epub"))
+        name = "not-in_catalog2"
+        assert.are.equal("cloud.badge.not-in_catalog2", BookSources.badge("/books/a.epub").name)
+        -- Names that could reach another source's or ZenOS's icons are ignored.
+        for _i, bad in ipairs({ "", "a.b", "../home", "-x", "a b", 3 }) do
+            name = bad
+            assert.are.same({ icon = "/i/cloud.svg" }, BookSources.badge("/books/a.epub"))
+        end
+    end)
+
+    it("draws a named badge's icon from the icon pack when it has one", function()
+        local custom = {}
+        BookSources.register("cloud", {
+            books = function() return {} end,
+            badge = function(path)
+                if path == "/books/plain.epub" then return { icon = "/i/cloud.svg" } end
+                return { icon = "/i/cloud.svg", name = "cloud" }
+            end,
+        })
+        local asked = {}
+        ZenSpec.replace("common/icon_packs", {
+            custom = function(n)
+                asked[#asked + 1] = n
+                return custom[n]
+            end,
+        })
+        assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/a.epub").icon)
+        custom["cloud.badge.cloud"] = "/pack/cloud.badge.cloud.svg"
+        assert.are.same({ icon = "/pack/cloud.badge.cloud.svg", name = "cloud.badge.cloud" },
+            SourceBadge.get("/books/a.epub"))
+        assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/plain.epub").icon)
+        assert.are.same({ "cloud.badge.cloud", "cloud.badge.cloud" }, asked)
+        -- Only SVGs can be drawn as a badge.
+        custom["cloud.badge.cloud"] = "/pack/cloud.badge.cloud.png"
+        assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/a.epub").icon)
+        -- Without icon packs, the source's own icon.
+        package.loaded["common/icon_packs"] = nil
+        assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/a.epub").icon)
     end)
 
     it("takes the badge from the first source that gives one", function()
