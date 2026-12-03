@@ -143,7 +143,10 @@
 --       -- for it at full size. Asked each time a cover is painted, so keep
 --       -- it cheap; call statusChanged() when badges change. If it raises
 --       -- an error, it's logged once and not asked again until then.
---       badge = function(path) return { icon = "/path/to/cloud.svg" } end,
+--       -- name (optional; letters, digits, "_" and "-") lets an icon pack
+--       -- replace the icon: a pack's "<source id>.badge.<name>.svg" is
+--       -- drawn in its place (e.g. "athenaeum.badge.cloud.svg").
+--       badge = function(path) return { icon = "/path/to/cloud.svg", name = "cloud" } end,
 --   })
 --
 -- Call changed() when a source's books change, so cached groupings are
@@ -909,7 +912,8 @@ function M.status(path)
 end
 
 --- The cover badge from the first source that gives one for this path:
--- { icon = path of an SVG file }, or nil (see common/source_badge.lua).
+-- { icon = path of an SVG file, name = icon pack name or nil }, or nil
+-- (see common/source_badge.lua).
 -- A source whose badge() fails is logged once and skipped until it's
 -- registered again or calls statusChanged().
 function M.badge(path)
@@ -923,7 +927,14 @@ function M.badge(path)
                 logger.warn("book source failed; its badges are off until it reports a change",
                     id, "badge", result)
             elseif type(result) == "table" and type(result.icon) == "string" and result.icon ~= "" then
-                return { icon = result.icon }
+                local badge = { icon = result.icon }
+                -- The name an icon pack replaces it by: the source's id,
+                -- "badge" and the source's name for it, so a source can't
+                -- take another's names or ZenOS's own.
+                if type(result.name) == "string" and result.name:match("^[%w][%w_-]*$") then
+                    badge.name = id .. ".badge." .. result.name
+                end
+                return badge
             end
         end
     end

@@ -10,6 +10,11 @@
 -- list, Home's strips (only when they show badges) and its featured book,
 -- and the book switcher. Group and folder covers, which show several
 -- books (or none), get no source badge.
+--
+-- An icon pack can replace a badge's icon when the source names it (see
+-- common/book_sources.lua): "<source id>.badge.<name>.svg". Like the
+-- source's own icon, it's drawn in the badge colours, so its colours
+-- aren't kept.
 
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
@@ -28,13 +33,22 @@ local function plugin_config()
     return plugin and type(plugin.config) == "table" and plugin.config or nil
 end
 
---- The badge a source gives this path ({ icon = path }), or nil.
+--- The badge a source gives this path ({ icon = path, name = icon pack
+-- name or nil }), or nil. When the active icon pack (or the custom icons
+-- folder) has an SVG icon by the badge's name, icon is that file.
 function M.get(path)
     if type(path) ~= "string" or path == "" then return nil end
     local BookSources = package.loaded["common/book_sources"]
     if type(BookSources) ~= "table" or type(BookSources.badge) ~= "function" then return nil end
     local ok, badge = pcall(BookSources.badge, path)
-    return ok and badge or nil
+    if not ok or type(badge) ~= "table" then return nil end
+    local IconPacks = package.loaded["common/icon_packs"]
+    if badge.name and type(IconPacks) == "table" and type(IconPacks.custom) == "function" then
+        local custom = IconPacks.custom(badge.name)
+        -- Badges are drawn from SVG only (mask()); a PNG keeps the source's icon.
+        if type(custom) == "string" and custom:lower():sub(-4) == ".svg" then badge.icon = custom end
+    end
+    return badge
 end
 
 -- The badge's full size (the size of ZenOS's other cover badges) and the
