@@ -98,22 +98,53 @@ function M.shift(width, height, config, series_radius, left_limit)
     return shift
 end
 
+-- The width and height in a PNG file's header (its IHDR chunk), or nil
+-- when it isn't a PNG. Reading them doesn't decode the image.
+local function png_size(icon)
+    local f = io.open(icon, "rb")
+    if not f then return nil end
+    local header = f:read(24)
+    f:close()
+    if not header or #header < 24 or header:sub(1, 8) ~= "\137PNG\r\n\26\n"
+            or header:sub(13, 16) ~= "IHDR" then
+        return nil
+    end
+    local function u32(i)
+        local a, b, c, d = header:byte(i, i + 3)
+        return ((a * 256 + b) * 256 + c) * 256 + d
+    end
+    return u32(17), u32(21)
+end
+
 -- The icon drawn to fit a size × size square: an SVG by its own rules, any
 -- other image (a PNG) at its own proportions (KOReader stretches an image
--- to the size it's asked for, so it's decoded once to learn its size).
+-- to the size it's asked for). A PNG's size comes from its header, so it's
+-- decoded once, straight to the size drawn; any other image is decoded
+-- once and the decoded image scaled.
 local function render(icon, size)
     local RenderImage = require("ui/renderimage")
     if icon:lower():sub(-4) == ".svg" then
         return RenderImage:renderSVGImageFile(icon, size, size)
     end
+    local function fit(w, h)
+        local scale = size / math.max(w, h)
+        return math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5))
+    end
+    local w, h = png_size(icon)
+    if w and h then
+        if w <= 0 or h <= 0 then return nil end
+        return RenderImage:renderImageFile(icon, false, fit(w, h))
+    end
     local natural = RenderImage:renderImageFile(icon, false)
     if not natural then return nil end
-    local w, h = natural:getWidth(), natural:getHeight()
-    natural:free()
-    if w <= 0 or h <= 0 then return nil end
-    local scale = size / math.max(w, h)
-    return RenderImage:renderImageFile(icon, false,
-        math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5)))
+    w, h = natural:getWidth(), natural:getHeight()
+    if w <= 0 or h <= 0 then
+        natural:free()
+        return nil
+    end
+    local tw, th = fit(w, h)
+    if tw == w and th == h then return natural end
+    return RenderImage:scaleBlitBuffer(natural, tw, th, true)
 end
 
 -- The icon as an alpha mask (ink = 255), so it can be painted in any colour.
