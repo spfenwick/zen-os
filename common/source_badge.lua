@@ -1,6 +1,6 @@
 -- common/source_badge.lua
 -- The badge a book source gives one of its books (source.badge(path), see
--- common/book_sources.lua): an SVG icon, painted in ZenOS's badge colours
+-- common/book_sources.lua): an SVG or PNG icon, painted in ZenOS's badge colours
 -- in a circle in the cover's bottom-right corner. When ZenOS's series
 -- number is there, the source badge moves left of it (shift()). It never
 -- covers ZenOS's own badges: on a cover too small for it beside them (the
@@ -12,7 +12,7 @@
 -- books (or none), get no source badge.
 --
 -- An icon pack can replace a badge's icon when the source names it (see
--- common/book_sources.lua): "<source id>.badge.<name>.svg". Like the
+-- common/book_sources.lua): "<source id>.badge.<name>.svg" (or .png). Like the
 -- source's own icon, it's drawn in the badge colours, so its colours
 -- aren't kept.
 
@@ -35,7 +35,7 @@ end
 
 --- The badge a source gives this path ({ icon = path, name = icon pack
 -- name or nil }), or nil. When the active icon pack (or the custom icons
--- folder) has an SVG icon by the badge's name, icon is that file.
+-- folder) has an icon by the badge's name, icon is that file.
 function M.get(path)
     if type(path) ~= "string" or path == "" then return nil end
     local BookSources = package.loaded["common/book_sources"]
@@ -45,8 +45,7 @@ function M.get(path)
     local IconPacks = package.loaded["common/icon_packs"]
     if badge.name and type(IconPacks) == "table" and type(IconPacks.custom) == "function" then
         local custom = IconPacks.custom(badge.name)
-        -- Badges are drawn from SVG only (mask()); a PNG keeps the source's icon.
-        if type(custom) == "string" and custom:lower():sub(-4) == ".svg" then badge.icon = custom end
+        if type(custom) == "string" then badge.icon = custom end
     end
     return badge
 end
@@ -99,13 +98,30 @@ function M.shift(width, height, config, series_radius, left_limit)
     return shift
 end
 
+-- The icon drawn to fit a size × size square: an SVG by its own rules, any
+-- other image (a PNG) at its own proportions (KOReader stretches an image
+-- to the size it's asked for, so it's decoded once to learn its size).
+local function render(icon, size)
+    local RenderImage = require("ui/renderimage")
+    if icon:lower():sub(-4) == ".svg" then
+        return RenderImage:renderSVGImageFile(icon, size, size)
+    end
+    local natural = RenderImage:renderImageFile(icon, false)
+    if not natural then return nil end
+    local w, h = natural:getWidth(), natural:getHeight()
+    natural:free()
+    if w <= 0 or h <= 0 then return nil end
+    local scale = size / math.max(w, h)
+    return RenderImage:renderImageFile(icon, false,
+        math.max(1, math.floor(w * scale + 0.5)), math.max(1, math.floor(h * scale + 0.5)))
+end
+
 -- The icon as an alpha mask (ink = 255), so it can be painted in any colour.
 local function mask(icon, size)
     local key = icon .. "|" .. size
     local cached = masks[key]
     if cached ~= nil then return cached or nil end
-    local RenderImage = require("ui/renderimage")
-    local ok, src = pcall(RenderImage.renderSVGImageFile, RenderImage, icon, size, size)
+    local ok, src = pcall(render, icon, size)
     local result = false
     if ok and src then
         local w, h = src:getWidth(), src:getHeight()

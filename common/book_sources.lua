@@ -130,7 +130,7 @@
 --       -- hides an entry until the source gives it a later time.
 --       history = function() return { ... } end,
 --       -- Optional: a badge for a book's cover, as { icon = absolute path
---       -- of an SVG file }, or nil for no badge (and for paths it doesn't
+--       -- of an SVG or PNG file }, or nil for no badge (and for paths it doesn't
 --       -- own). ZenOS paints the icon's dark shapes in its badge colours,
 --       -- in a circle in the cover's bottom-right corner, wherever it draws
 --       -- the book's cover: the library and group views (mosaic and list),
@@ -144,7 +144,7 @@
 --       -- it cheap; call statusChanged() when badges change. If it raises
 --       -- an error, it's logged once and not asked again until then.
 --       -- name (optional; letters, digits, "_" and "-") lets an icon pack
---       -- replace the icon: a pack's "<source id>.badge.<name>.svg" is
+--       -- replace the icon: a pack's "<source id>.badge.<name>.svg" (or .png) is
 --       -- drawn in its place (e.g. "athenaeum.badge.cloud.svg").
 --       badge = function(path) return { icon = "/path/to/cloud.svg", name = "cloud" } end,
 --   })
@@ -912,7 +912,7 @@ function M.status(path)
 end
 
 --- The cover badge from the first source that gives one for this path:
--- { icon = path of an SVG file, name = icon pack name or nil }, or nil
+-- { icon = path of an SVG or PNG file, name = icon pack name or nil }, or nil
 -- (see common/source_badge.lua).
 -- A source whose badge() fails is logged once and skipped until it's
 -- registered again or calls statusChanged().

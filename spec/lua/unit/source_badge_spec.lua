@@ -82,9 +82,9 @@ describe("book source badges", function()
             SourceBadge.get("/books/a.epub"))
         assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/plain.epub").icon)
         assert.are.same({ "cloud.badge.cloud", "cloud.badge.cloud" }, asked)
-        -- Only SVGs can be drawn as a badge.
+        -- A PNG too.
         custom["cloud.badge.cloud"] = "/pack/cloud.badge.cloud.png"
-        assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/a.epub").icon)
+        assert.are.equal("/pack/cloud.badge.cloud.png", SourceBadge.get("/books/a.epub").icon)
         -- Without icon packs, the source's own icon.
         package.loaded["common/icon_packs"] = nil
         assert.are.equal("/i/cloud.svg", SourceBadge.get("/books/a.epub").icon)
@@ -189,6 +189,30 @@ describe("book source badges", function()
         -- Nothing outside the corner.
         assert.are.equal(0xFF, bb:getPixel(20, 20):getColor8().a)
         assert.are.equal(0xFF, bb:getPixel(cx - 2 * r - 4, cy):getColor8().a)
+        bb:free()
+    end)
+
+    it("paints a PNG icon at its own proportions", function()
+        -- A black bar 6 wide and 24 high on a transparent background.
+        local png_path = os.tmpname() .. ".png"
+        local f = assert(io.open(png_path, "wb"))
+        f:write("\137\80\78\71\13\10\26\10\0\0\0\13\73\72\68\82\0\0\0\6\0\0\0\24\8\6\0\0\0\217\16\140\163\0\0\0\21\73\68\65\84\120\218\99\96\96\96\248\143\3\143\74\140\74\144\43\1\0\76\57\143\113\130\0\155\185\0\0\0\0\73\69\78\68\174\66\96\130")
+        f:close()
+        local bb = Blitbuffer.new(200, 300, Blitbuffer.TYPE_BB8)
+        bb:fill(Blitbuffer.COLOR_WHITE)
+        SourceBadge.paint(bb, { icon = png_path }, 0, 0, 200, 300, {})
+        os.remove(png_path)
+
+        local r = SourceBadge.radius(200, 300, {})
+        local inset = math.floor(r * 0.40)
+        local cx, cy = 200 - r - inset, 300 - r - inset
+        local half = math.floor(math.floor(r * 1.45) / 2)
+        -- The bar in white, up the middle of the black circle ...
+        assert.are.equal(0xFF, bb:getPixel(cx, cy - half + 2):getColor8().a)
+        assert.are.equal(0xFF, bb:getPixel(cx, cy):getColor8().a)
+        -- ... and not stretched to a square: black either side of it.
+        assert.are.equal(0x00, bb:getPixel(cx - half + 1, cy):getColor8().a)
+        assert.are.equal(0x00, bb:getPixel(cx + half - 1, cy):getColor8().a)
         bb:free()
     end)
 
