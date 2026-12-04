@@ -57,10 +57,18 @@
 --       -- isExtractingInBackground() true while fetching (or CoverBrowser
 --       -- stops polling), and call changed({ path, ... }) as covers arrive.
 --       library = true,
---       -- Optional: true for paths this source owns. Needed for open and
---       -- showContextMenu, and for its books to stay in the reading history
---       -- views (Home, book switcher) and To Be Read when their file is
---       -- missing.
+--       -- Optional: true for paths this source owns: books it is in charge of,
+--       -- not every book it knows something about. For an owned path, ZenOS
+--       -- sends taps to open() and long-presses to showContextMenu() (asked of
+--       -- the first source that owns it, and only of that one), counts the book
+--       -- as present without a file (in Home's reading history, the book
+--       -- switcher and To Be Read), lists it in its folder when the source is a
+--       -- library source and books() gives it, and offers none of its own file actions (archiving;
+--       -- with no file there, selecting it for file operations either). So claim
+--       -- only books the source handles itself, such as those with no file yet:
+--       -- claiming local files takes their taps, long-presses and file actions
+--       -- away from KOReader and ZenOS. bookInfo, status and badge are not tied
+--       -- to owns(): any path may be asked, owned or not (see them).
 --       owns = function(path) return ... end,
 --       -- Optional: open a book. Return true when handled; ZenOS then skips
 --       -- its own opening (and marking the book as reading) and its
@@ -80,10 +88,15 @@
 --       showContextMenu = function(menu, item, after_change) return true end,
 --       -- Optional: drop cached books (db_bookinfo.invalidate()).
 --       invalidate = function() end,
---       -- Optional: CoverBrowser metadata for a book this source owns, in
---       -- the shape BookInfoManager:getBookInfo() returns (title, authors,
---       -- cover_fetched, has_cover, cover_bb when get_cover...). Return nil
---       -- for other paths. Answers getBookInfo() and getDocProps() for
+--       -- Optional: CoverBrowser metadata for a book, in the shape
+--       -- BookInfoManager:getBookInfo() returns (title, authors, cover_fetched,
+--       -- has_cover, cover_bb when get_cover...), or nil. Any path may be asked,
+--       -- owned or not; the first source, in registration order, that gives a
+--       -- table is used. A table replaces CoverBrowser's own metadata for that
+--       -- book, and ZenOS's metadata editor then keeps its edits in the sidecar
+--       -- instead of the book file, so answer only for books whose metadata the
+--       -- source should give (usually those it owns) and return nil for other
+--       -- paths. Answers getBookInfo() and getDocProps() for
 --       -- the whole UI, so keep it cheap and don't block: without the
 --       -- cover yet, return the metadata and call changed({ path }) once
 --       -- the cover arrives. Calls to getBookInfo() for the same path from
@@ -116,8 +129,11 @@
 --       -- shown in book details when this device has no rating for the
 --       -- book; return a table with only rating for a book with no status.
 --       -- Read-only: ZenOS never writes it back, and a sidecar on this
---       -- device wins. Asked for every book without a sidecar, so keep it
---       -- cheap (return nil early for paths it doesn't own), and call
+--       -- device wins. Asked for every book without a sidecar, owned or not, and
+--       -- the first source, in registration order, that answers is used: a
+--       -- source may answer for books it doesn't own (e.g. a catalog plugin's
+--       -- downloaded books not opened on this device yet). Keep it cheap (return
+--       -- nil early for paths it has nothing to say about), and call
 --       -- statusChanged() when statuses change.
 --       status = function(path) return { status = "complete" } end,
 --       -- Optional: books read elsewhere (e.g. on another device), as
@@ -424,7 +440,8 @@ local function owner(path)
 end
 
 --- True when a source owns this path (its book counts as present even
--- without a file).
+-- without a file, taps and long-presses go to the source, and ZenOS's
+-- file actions leave it alone; see owns in the contract above).
 function M.owns(path)
     return owner(path) ~= nil
 end
