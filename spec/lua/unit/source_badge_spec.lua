@@ -116,6 +116,28 @@ describe("book source badges", function()
         assert.are.same({ icon = "/i/cloud.svg" }, SourceBadge.get("/books/a.epub"))
     end)
 
+    it("takes a source's badge for books it doesn't own", function()
+        local owns_asked = false
+        BookSources.register("catalog", {
+            books = function() return {} end,
+            owns = function()
+                owns_asked = true
+                return false
+            end,
+            badge = function(path)
+                if path == "/library/local.epub" then return { icon = "/i/check.svg" } end
+            end,
+        })
+        BookSources.register("later", {
+            books = function() return {} end,
+            badge = function() return { icon = "/i/other.svg" } end,
+        })
+
+        assert.are.same({ icon = "/i/check.svg" }, BookSources.badge("/library/local.epub"))
+        assert.are.same({ icon = "/i/other.svg" }, BookSources.badge("/library/other.epub"))
+        assert.is_false(owns_asked)
+    end)
+
     it("logs a failing source's badge once and skips it until it reports a change", function()
         local calls, fail = 0, true
         BookSources.register("broken", {
