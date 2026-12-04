@@ -181,6 +181,7 @@ local change_listeners = {} -- see onChanged
 -- paint, so each failure would log once per cover per repaint) until the
 -- source is registered again or calls statusChanged().
 local badge_failed = {} -- id -> true
+local badge_name_warned = {} -- id -> true: its badge names can't be used
 
 local function load_builtins()
     if builtins_loaded then return end
@@ -931,8 +932,18 @@ function M.badge(path)
                 -- The name an icon pack replaces it by: the source's id,
                 -- "badge" and the source's name for it, so a source can't
                 -- take another's names or ZenOS's own.
+                -- The whole name must be one an icon pack can have (see
+                -- common/icon_packs.lua): a source id with other characters,
+                -- or too long a name, can't be replaced.
                 if type(result.name) == "string" and result.name:match("^[%w][%w_-]*$") then
-                    badge.name = id .. ".badge." .. result.name
+                    local name = id .. ".badge." .. result.name
+                    if name:match("^[%w][%w._-]*$") and #name <= 128 then
+                        badge.name = name
+                    elseif not badge_name_warned[id] then
+                        badge_name_warned[id] = true
+                        logger.warn("book source's badges can't be replaced by icon packs:"
+                            .. " not a valid icon name", name)
+                    end
                 end
                 return badge
             end
